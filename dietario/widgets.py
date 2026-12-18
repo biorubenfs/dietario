@@ -5,7 +5,7 @@ from PyQt5.QtGui import (QColor, QFont, QIcon, QPainter, QPainterPath, QPalette,
 from PyQt5.QtWidgets import (QAbstractItemView, QFrame, QLabel, QTableWidget,
                              QTableWidgetItem, QVBoxLayout, QWidget)
 
-from .datos import MESES
+from .datos import MESES, meses_con_datos
 
 VERDE, ROJO, AMBAR, AZUL = (QColor(c) for c in ("#1f9e89", "#e0605e", "#f67400", "#3daee9"))
 ES = QLocale(QLocale.Spanish, QLocale.Spain)
@@ -193,11 +193,12 @@ class Grafico(QWidget):
             p.drawText(QRectF(cx - paso / 2, y0 + alto + 5, paso, 18), Qt.AlignCenter, MESES[i][:3])
 
     def _lineas(self, p, x0, y0, alto, paso, tope):
-        # Los meses del final sin ningún apunte (aún no llegados) no se dibujan,
-        # para que la línea no caiga a cero.
-        n = max((i + 1 for i in range(12) if self.ing[i] or self.gas[i]), default=0)
+        # La línea va del primer al último mes con datos: los meses vacíos del principio
+        # y del final no se dibujan; los intermedios sí, a cero.
+        con_datos = meses_con_datos(self.ing, self.gas)
+        meses = range(con_datos[0], con_datos[-1] + 1) if con_datos else ()
         for serie, col in ((self.ing, VERDE), (self.gas, ROJO)):
-            puntos = [QPointF(x0 + paso * (i + .5), y0 + alto - alto * serie[i] / tope) for i in range(n)]
+            puntos = [QPointF(x0 + paso * (i + .5), y0 + alto - alto * serie[i] / tope) for i in meses]
             p.setPen(QPen(col, 2.5, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
             p.setBrush(Qt.NoBrush)
             if len(puntos) > 1:
