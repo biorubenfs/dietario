@@ -1,0 +1,11 @@
+# Paquetes generados por empaquetar.sh
+dist/
+
+# Python
+__pycache__/
+*.pyc
+
+# Por precaución: hojas de cálculo y bases de datos con datos personales
+*.ods
+*.xlsx
+*.db

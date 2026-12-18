@@ -1,0 +1,88 @@
+# Publica una versión: pasa las pruebas, genera el .deb y crea la release.
+# Dos formas de lanzarlo:
+#  - Botón "Run workflow" en la pestaña Actions, eligiendo el tipo de cambio: sube VERSION,
+#    hace el commit y crea la etiqueta vX.Y.Z por sí solo.
+#  - Subir a mano una etiqueta vX.Y.Z que coincida con VERSION.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tipo:
+        description: "Tipo de cambio (parche: 0.2.2 → 0.2.3 · menor: 0.2.2 → 0.3.0 · mayor: 0.2.2 → 1.0.0)"
+        type: choice
+        options: [parche, menor, mayor]
+        default: menor
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Subir VERSION (botón)
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          if [ "$GITHUB_REF_NAME" != "main" ]; then
+            echo "::error::Lánzalo desde la rama main (ahora es $GITHUB_REF_NAME)"
+            exit 1
+          fi
+          ACTUAL=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' dietario/__init__.py)
+          IFS=. read -r MAYOR MENOR PARCHE <<< "$ACTUAL"
+          case "${{ inputs.tipo }}" in
+            mayor)  VERSION="$((MAYOR + 1)).0.0" ;;
+            menor)  VERSION="$MAYOR.$((MENOR + 1)).0" ;;
+            parche) VERSION="$MAYOR.$MENOR.$((PARCHE + 1))" ;;
+          esac
+          if git ls-remote --exit-code --tags origin "v$VERSION" >/dev/null; then
+            echo "::error::La etiqueta v$VERSION ya existe en GitHub"
+            exit 1
+          fi
+          sed -i "s/^VERSION = \".*\"/VERSION = \"$VERSION\"/" dietario/__init__.py
+          echo "Versión $ACTUAL → $VERSION"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "ETIQUETA=v$VERSION" >> "$GITHUB_ENV"
+
+      - name: Comprobar que la etiqueta coincide con VERSION (etiqueta subida a mano)
+        if: github.event_name == 'push'
+        run: |
+          VERSION=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' dietario/__init__.py)
+          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::La etiqueta $GITHUB_REF_NAME no coincide con VERSION = \"$VERSION\" de dietario/__init__.py"
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "ETIQUETA=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+
+      # Antes de subir nada: si alguna prueba falla, no se crea ni commit ni etiqueta.
+      - name: Pruebas y paquete
+        run: ./empaquetar.sh
+
+      - name: Commit y etiqueta de la versión (botón)
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Versión $VERSION"
+          git tag "$ETIQUETA"
+          git push origin HEAD:main "$ETIQUETA"
+
+      - name: Publicar la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Copia con nombre fijo para el enlace .../releases/latest/download/dietario_all.deb
+          cp "dist/dietario_${VERSION}_all.deb" dist/dietario_all.deb
+          gh release create "$ETIQUETA" \
+            "dist/dietario_${VERSION}_all.deb" \
+            dist/dietario_all.deb \
+            --title "Dietario $VERSION" \
+            --generate-notes

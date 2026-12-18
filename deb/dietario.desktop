@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Dietario
+GenericName=Control de gastos domésticos
+Comment=Ingresos y gastos de casa, mes a mes
+Exec=dietario
+Icon=dietario
+Terminal=false
+Categories=Office;Finance;Qt;
+Keywords=gastos;ingresos;ahorro;dinero;
+StartupWMClass=dietario
