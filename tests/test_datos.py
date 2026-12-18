@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from dietario import ods
-from dietario.datos import GASTO, INGRESO, ErrorDatos, Libro, leer_importe
+from dietario.datos import GASTO, INGRESO, ErrorDatos, Libro, leer_importe, meses_con_datos
 
 
 def apunte(**k):
@@ -43,6 +43,14 @@ class Importes(unittest.TestCase):
         for t in ("-5", "abc", "1,234", "1,2,3", "12.3456", "5+5", "1.45,2", ",", "1e5"):
             with self.assertRaises(ValueError, msg=t):
                 leer_importe(t)
+
+
+class Media(unittest.TestCase):
+    def test_meses_con_datos(self):
+        self.assertEqual(meses_con_datos([0] * 12, [0] * 12), [])
+        self.assertEqual(meses_con_datos([100] * 12, [0] * 12), list(range(12)))
+        # solo ingresos, solo gastos, ambos iguales (saldo cero) y un hueco entre medias
+        self.assertEqual(meses_con_datos([5, 0, 0, 7] + [0] * 8, [0, 3, 0, 7] + [0] * 8), [0, 1, 3])
 
 
 class ConLibro(unittest.TestCase):

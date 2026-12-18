@@ -75,6 +75,11 @@ def sin_acentos(t):
                    if not unicodedata.combining(c))
 
 
+def meses_con_datos(ingresos, gastos):
+    """Índices (0 a 11) de los meses que cuentan para la media: total de ingresos o de gastos distinto de cero."""
+    return [i for i, (a, b) in enumerate(zip(ingresos, gastos)) if a or b]
+
+
 class Libro:
     def __init__(self, ruta):
         self.con = sqlite3.connect(str(ruta))

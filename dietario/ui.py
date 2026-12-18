@@ -16,7 +16,7 @@ from PyQt5.QtWidgets import (
     QToolBar, QVBoxLayout, QWidget)
 
 from . import VERSION, ods
-from .datos import GASTO, INGRESO, MESES, ErrorDatos, Libro
+from .datos import GASTO, INGRESO, MESES, ErrorDatos, Libro, meses_con_datos
 from .dialogos import DialogoApunte, DialogoFijos
 from .widgets import (AMBAR, ES, ROJO, VERDE, Barras, Cifra, Grafico, Panel, Tabla,
                       es_oscuro, eur, icono, porcentaje, texto)
@@ -241,7 +241,9 @@ class VistaAnual(QWidget):
         self.t.setRowCount(14)
         filas = [(MESES[i], ing[i], gas[i], saldo[i], sum(saldo[:i + 1])) for i in range(12)]
         filas.append(("Total", sum(ing), sum(gas), sum(saldo), None))
-        filas.append(("Media", *(round(sum(s) / 12) for s in (ing, gas, saldo)), None))
+        con_datos = meses_con_datos(ing, gas)
+        n_meses = len(con_datos) or 1       # sin datos, la media es cero
+        filas.append(("Media", *(round(sum(s) / n_meses) for s in (ing, gas, saldo)), None))
         for f, (n, a, b, s, ac) in enumerate(filas):
             neg = f > 11
             self.t.celda(f, 0, n, negrita=neg, id_=None if neg else f + 1)
@@ -250,7 +252,10 @@ class VistaAnual(QWidget):
             self.t.celda(f, 3, eur(s), con_signo(s) if s else None, neg)
             self.t.celda(f, 4, "" if ac is None else eur(ac), con_signo(ac) if ac else None)
             self.t.celda(f, 5, "" if f == 13 else porcentaje(s, a), negrita=neg)
-        self.t.item(13, 0).setToolTip("Total del año dividido entre 12 meses")
+        self.t.item(13, 0).setToolTip(
+            "Media mensual de los 12 meses del año" if len(con_datos) == 12 else
+            "Media de los meses con ingresos o gastos: " +
+            (", ".join(MESES[i].lower() for i in con_datos) or "ninguno"))
         self.grafico.poner(ing, gas)
 
         cats = libro.gastos_por_categoria(anio)
